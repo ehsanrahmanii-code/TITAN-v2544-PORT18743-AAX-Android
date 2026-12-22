@@ -36,7 +36,7 @@ public class MainActivity extends AppCompatActivity {
     private WebView webView;
     private static final int REQ_PERMS = 1001;
     private static final String CHANNEL_ID = "titan_aax44_alerts";
-    private static final String DASHBOARD_URL = "http://127.0.0.1:18743/";
+    private static final String DASHBOARD_URL = "http://127.0.0.1:8765/";
     private final Handler handler = new Handler(Looper.getMainLooper());
     private int loadAttempts = 0;
     private boolean pageOk = false;
@@ -64,7 +64,7 @@ public class MainActivity extends AppCompatActivity {
         webView.setWebViewClient(new WebViewClient() {
             @Override
             public void onPageFinished(WebView view, String url) {
-                if (url != null && url.startsWith("http://127.0.0.1:18743")) {
+                if (url != null && url.startsWith("http://127.0.0.1:8765")) {
                     pageOk = true;
                     injectNotificationBridge();
                 }
@@ -77,7 +77,7 @@ public class MainActivity extends AppCompatActivity {
             }
         });
         webView.addJavascriptInterface(new NotifyBridge(), "TitanNative");
-        showBootHtml("در حال روشن شدن موتور TITAN v2.5.44 AAX…\n۳۰–۹۰ ثانیه صبر کنید.\nپورت 18743 — بدون تداخل با اپ‌های قبلی.\nمجوز All files را بدهید تا پوشه AAX ساخته شود.");
+        showBootHtml("در حال روشن شدن موتور TITAN v2.5.44 AAX…\n۳۰–۹۰ ثانیه صبر کنید.\nپورت 8765 — بدون تداخل با اپ‌های قبلی.\nمجوز All files را بدهید تا پوشه AAX ساخته شود.");
         startPythonServer();
         startLoadLoop();
     }
@@ -225,7 +225,7 @@ public class MainActivity extends AppCompatActivity {
         } else {
             loadLoopRunning = false;
             if (!pageOk) {
-                showBootHtml("سرور پاسخ نداد.\n1) Force Stop برنامه\n2) دوباره باز کنید\n3) مجوز All files را چک کنید\n\nلاگ: /storage/emulated/0/AAX/titan_boot.log\nپورت: 18743");
+                showBootHtml("سرور پاسخ نداد.\n1) Force Stop برنامه\n2) دوباره باز کنید\n3) مجوز All files را چک کنید\n\nلاگ: /storage/emulated/0/AAX/titan_boot.log\nپورت: 8765");
             }
         }
     }

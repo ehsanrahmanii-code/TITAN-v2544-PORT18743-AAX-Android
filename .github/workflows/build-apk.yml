@@ -1,4 +1,4 @@
-name: Build Titan v2.5.44 PORT18743 AAX APK
+name: Build Titan v2.5.44 PORT8765 AAX APK
 
 on:
   workflow_dispatch:
@@ -95,35 +95,70 @@ jobs:
           cfg = Path("app/src/main/python/app/config.py")
           if cfg.is_file():
               t = cfg.read_text(encoding="utf-8", errors="replace")
-              lines = t.splitlines(keepends=True)
-              out = []
-              replaced_data = False
-              for line in lines:
-                  if (not replaced_data) and re.match(r'^DATA_DIR\s*=', line) and "environ" not in line and "getenv" not in line:
-                      out.append('DATA_DIR = Path(os.environ.get("TITAN_DATA") or "/storage/emulated/0/AAX")\n')
-                      replaced_data = True
-                  elif 'HOST = "0.0.0.0"' in line or "HOST = '0.0.0.0'" in line:
-                      out.append('HOST = "127.0.0.1"\n')
-                  elif re.match(r'^PORT\s*=', line) and "environ" not in line and "getenv" not in line:
-                      out.append('PORT = int(os.environ.get("TITAN_PORT") or "18743")\n')
-                  else:
-                      out.append(line)
-              text = "".join(out)
-              if "import os" not in text:
-                  text = "import os\n" + text
-              if "from pathlib import Path" not in text and "import pathlib" not in text:
-                  text = "from pathlib import Path\n" + text
-              text = re.sub(r'PORT\s*=\s*8080\b', 'PORT = int(os.environ.get("TITAN_PORT") or "18743")', text)
-              text = re.sub(r'PORT\s*=\s*8090\b', 'PORT = int(os.environ.get("TITAN_PORT") or "18743")', text)
-              text = soft_wrap_mkdir(text, "DATA_DIR.mkdir(parents=True, exist_ok=True)")
-              text = soft_wrap_mkdir(text, "SECRET_DIR.mkdir(parents=True, exist_ok=True)")
-              cfg.write_text(text, encoding="utf-8")
+              # Unlock TTT hard-lock → AAX
+              t = t.replace('DATA_NAME = "TTT"', 'DATA_NAME = "AAX"')
+              t = t.replace("DATA_NAME = 'TTT'", "DATA_NAME = 'AAX'")
+              # Neutralize RuntimeError guards that refuse non-TTT paths
+              t = re.sub(
+                  r'if _TTT_PATH\.is_symlink\(\):\n\s+raise RuntimeError\([^\n]+\)\n',
+                  'if False and _TTT_PATH.is_symlink():\n    raise RuntimeError("disabled")\n',
+                  t,
+              )
+              t = re.sub(
+                  r'if DATA_DIR\.parent != _TTT_PARENT\.resolve\(\) or DATA_DIR\.name != DATA_NAME:\n\s+raise RuntimeError\([^\n]+\)\n',
+                  'if False:\n    raise RuntimeError("disabled")\n',
+                  t,
+              )
+              # Force DATA_DIR from env / AAX
+              t = re.sub(
+                  r'^DATA_DIR\s*=\s*.+$',
+                  'DATA_DIR = Path(os.environ.get("TITAN_DATA") or "/storage/emulated/0/AAX")',
+                  t,
+                  count=1,
+                  flags=re.M,
+              )
+              # Port 8765
+              t = re.sub(
+                  r'PORT\s*=\s*int\(os\.getenv\("TITAN_PORT",\s*"[0-9]+"\)\)',
+                  'PORT = int(os.getenv("TITAN_PORT", "8765"))',
+                  t,
+              )
+              t = re.sub(r'PORT\s*=\s*int\(os\.environ\.get\("TITAN_PORT"\)\s*or\s*"[0-9]+"\)',
+                         'PORT = int(os.environ.get("TITAN_PORT") or "8765")', t)
+              t = re.sub(r'PORT\s*=\s*18743\b', 'PORT = 8765', t)
+              t = re.sub(r'PORT\s*=\s*8080\b', 'PORT = 8765', t)
+              t = re.sub(r'PORT\s*=\s*8090\b', 'PORT = 8765', t)
+              if "import os" not in t:
+                  t = "import os\n" + t
+              if "from pathlib import Path" not in t and "import pathlib" not in t:
+                  t = "from pathlib import Path\n" + t
+              t = soft_wrap_mkdir(t, "DATA_DIR.mkdir(parents=True, exist_ok=True)")
+              t = soft_wrap_mkdir(t, "SECRET_DIR.mkdir(parents=True, exist_ok=True)")
+              # Soft-wrap _migrate_legacy call so failure does not kill boot
+              t = re.sub(
+                  r'^_migrate_legacy\(\)\s*$',
+                  'try:\n    _migrate_legacy()\nexcept Exception:\n    pass',
+                  t,
+                  flags=re.M,
+              )
+              cfg.write_text(t, encoding="utf-8")
               try:
-                  ast.parse(text)
-                  print("patched config.py — syntax OK (AAX + port 18743)")
+                  ast.parse(t)
+                  print("patched config.py — AAX unlock + port 8765 OK")
               except SyntaxError as e:
                   print("FATAL: config.py still has syntax error:", e)
                   raise SystemExit(1)
+
+          # Patch run.py TTT → AAX
+          runpy = Path("app/src/main/python/run.py")
+          if runpy.is_file():
+              rt = runpy.read_text(encoding="utf-8", errors="replace")
+              rt2 = rt.replace('"/TTT"', '"/AAX"').replace("'/TTT'", "'/AAX'")
+              rt2 = rt2.replace(', "TTT")', ', "AAX")').replace(", 'TTT')", ", 'AAX')")
+              rt2 = rt2.replace('پوشه TTT', 'پوشه AAX')
+              if rt2 != rt:
+                  runpy.write_text(rt2, encoding="utf-8")
+                  print("patched run.py TTT→AAX")
 
           init = Path("app/src/main/python/app/__init__.py")
           if init.is_file():
@@ -273,16 +308,16 @@ jobs:
           mkdir -p dist
           APK=$(ls app/build/outputs/apk/debug/*.apk | head -1)
           test -s "$APK"
-          cp "$APK" dist/Titan-v2.5.44-PORT18743-AAX-FULL.apk
+          cp "$APK" dist/Titan-v2.5.44-PORT8765-AAX-FULL.apk
           ls -lh dist/
-          sha256sum dist/Titan-v2.5.44-PORT18743-AAX-FULL.apk
+          sha256sum dist/Titan-v2.5.44-PORT8765-AAX-FULL.apk
 
       - name: Upload APK artifact
         if: success()
         uses: actions/upload-artifact@v4
         with:
-          name: Titan-v2544-PORT18743-AAX-FULL-APK
-          path: dist/Titan-v2.5.44-PORT18743-AAX-FULL.apk
+          name: Titan-v2544-PORT8765-AAX-FULL-APK
+          path: dist/Titan-v2.5.44-PORT8765-AAX-FULL.apk
           if-no-files-found: error
           retention-days: 30
 
@@ -290,17 +325,17 @@ jobs:
         if: success()
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: v2.5.44-android-aax
-          name: Titan v2.5.44 PORT18743 AAX FULL APK
+          tag_name: v2.5.44-android-aax-r2
+          name: Titan v2.5.44 PORT8765 AAX FULL APK
           body: |
-            TITAN TTT v2.5.44 PORT18743 — APK کامل
+            TITAN TTT v2.5.44 PORT8765 — APK کامل (fix boot)
             - داده فقط در Internal Storage/**AAX**
-            - پورت **18743** (بدون تداخل با اپ‌های قبلی)
-            - آیکون و آرم کاملاً جدید (شش‌ضلعی بنفش)
-            - پچ config امن + Chaquopy + Flask
-            نصب: Uninstall قبلی در صورت نیاز، نصب این APK، مجوز All files، ۱–۲ دقیقه صبر.
+            - پورت **8765** (بدون تداخل با اپ‌های قبلی)
+            - قفل TTT در config باز شد تا موتور بالا بیاید
+            - آیکون شش‌ضلعی بنفش + Chaquopy + Flask
+            نصب: Uninstall قبلی، نصب این APK، مجوز All files، ۱–۲ دقیقه صبر.
             لاگ: /storage/emulated/0/AAX/titan_boot.log
-          files: dist/Titan-v2.5.44-PORT18743-AAX-FULL.apk
+          files: dist/Titan-v2.5.44-PORT8765-AAX-FULL.apk
           make_latest: true
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}

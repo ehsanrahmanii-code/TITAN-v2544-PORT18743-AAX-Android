@@ -1,4 +1,4 @@
-"""Start TITAN v2.5.44 AAX Flask server inside Chaquopy (Android). Port 18743."""
+"""Start TITAN v2.5.44 AAX Flask server inside Chaquopy (Android). Port 8765."""
 from __future__ import annotations
 
 import os
@@ -12,7 +12,7 @@ from pathlib import Path
 _started = False
 _lock = threading.Lock()
 _server_thread = None
-_PORT = 18743
+_PORT = 8765
 _LOG = Path("/data/data/org.titanpro.aax.v2544/files/titan_boot.log")
 
 
@@ -128,7 +128,7 @@ def start_server() -> None:
 
 
 def ensure_server() -> str:
-    """Guarantee a live server on 127.0.0.1:18743. Returns status string."""
+    """Guarantee a live server on 127.0.0.1:8765. Returns status string."""
     global _started, _server_thread
 
     if _port_alive():
